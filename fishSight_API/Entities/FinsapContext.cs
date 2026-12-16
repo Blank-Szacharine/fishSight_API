@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
-using Pomelo.EntityFrameworkCore.MySql.Scaffolding.Internal;
 
 namespace fishSight_API.Entities;
 
@@ -26,8 +25,6 @@ public partial class FinsapContext : DbContext
 
     public virtual DbSet<FishLength> FishLengths { get; set; }
 
-    public virtual DbSet<Gallery> Galleries { get; set; }
-
     public virtual DbSet<LocalName> LocalNames { get; set; }
 
     public virtual DbSet<Region> Regions { get; set; }
@@ -36,15 +33,10 @@ public partial class FinsapContext : DbContext
 
     public virtual DbSet<WaterTbl> WaterTbls { get; set; }
 
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-        => optionsBuilder.UseMySql("server=localhost;database=finsap;uid=root;pwd=newpassword", Microsoft.EntityFrameworkCore.ServerVersion.Parse("10.4.32-mariadb"));
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder
-            .UseCollation("utf8mb4_general_ci")
-            .HasCharSet("utf8mb4");
+        // The tables live in the "finsap" schema on SQL Server (migrated from MariaDB).
+        modelBuilder.HasDefaultSchema("finsap");
 
         modelBuilder.Entity<Environment>(entity =>
         {
@@ -57,13 +49,10 @@ public partial class FinsapContext : DbContext
             entity.HasIndex(e => e.RegionId, "reg_id");
 
             entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
                 .HasColumnName("id");
             entity.Property(e => e.FishId)
-                .HasColumnType("int(10)")
                 .HasColumnName("fish_id");
             entity.Property(e => e.RegionId)
-                .HasColumnType("int(10)")
                 .HasColumnName("region_id");
 
             entity.HasOne(d => d.Fish).WithMany(p => p.Environments)
@@ -83,7 +72,6 @@ public partial class FinsapContext : DbContext
             entity.ToTable("fish");
 
             entity.Property(e => e.FishId)
-                .HasColumnType("int(11)")
                 .HasColumnName("fish_id");
             entity.Property(e => e.FishImg).HasColumnName("fish_img");
             entity.Property(e => e.GeneralName)
@@ -105,16 +93,13 @@ public partial class FinsapContext : DbContext
             entity.HasIndex(e => e.FishId, "fish");
 
             entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
                 .HasColumnName("id");
             entity.Property(e => e.Biology).HasColumnName("biology");
             entity.Property(e => e.Description).HasColumnName("description");
             entity.Property(e => e.Distribution).HasColumnName("distribution");
             entity.Property(e => e.FishFamily)
-                .HasColumnType("int(10)")
                 .HasColumnName("fish_family");
             entity.Property(e => e.FishId)
-                .HasColumnType("int(10)")
                 .HasColumnName("fish_id");
             entity.Property(e => e.LifeCycle).HasColumnName("life_cycle");
 
@@ -135,7 +120,6 @@ public partial class FinsapContext : DbContext
             entity.ToTable("fish_family");
 
             entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
                 .HasColumnName("id");
             entity.Property(e => e.Description).HasColumnName("description");
             entity.Property(e => e.Family).HasColumnName("family");
@@ -150,10 +134,8 @@ public partial class FinsapContext : DbContext
             entity.HasIndex(e => e.FishId, "fish_length");
 
             entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
                 .HasColumnName("id");
             entity.Property(e => e.FishId)
-                .HasColumnType("int(10)")
                 .HasColumnName("fish_id");
             entity.Property(e => e.Maturity)
                 .HasMaxLength(255)
@@ -171,23 +153,6 @@ public partial class FinsapContext : DbContext
                 .HasConstraintName("fish_length");
         });
 
-        modelBuilder.Entity<Gallery>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("PRIMARY");
-
-            entity.ToTable("gallery");
-
-            entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
-                .HasColumnName("id");
-            entity.Property(e => e.FishId)
-                .HasColumnType("int(10)")
-                .HasColumnName("fish_id");
-            entity.Property(e => e.FishImg)
-                .HasColumnType("blob")
-                .HasColumnName("fish_img");
-        });
-
         modelBuilder.Entity<LocalName>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PRIMARY");
@@ -197,10 +162,8 @@ public partial class FinsapContext : DbContext
             entity.HasIndex(e => e.FishId, "local_name");
 
             entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
                 .HasColumnName("id");
             entity.Property(e => e.FishId)
-                .HasColumnType("int(10)")
                 .HasColumnName("fish_id");
             entity.Property(e => e.LocalName1)
                 .HasMaxLength(50)
@@ -219,7 +182,6 @@ public partial class FinsapContext : DbContext
             entity.ToTable("region");
 
             entity.Property(e => e.RegionId)
-                .HasColumnType("int(11)")
                 .HasColumnName("region_id");
             entity.Property(e => e.RegionName)
                 .HasMaxLength(50)
@@ -237,13 +199,10 @@ public partial class FinsapContext : DbContext
             entity.HasIndex(e => e.WaterId, "water");
 
             entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
                 .HasColumnName("id");
             entity.Property(e => e.FishId)
-                .HasColumnType("int(11)")
                 .HasColumnName("fish_id");
             entity.Property(e => e.WaterId)
-                .HasColumnType("int(11)")
                 .HasColumnName("water_id");
 
             entity.HasOne(d => d.Fish).WithMany(p => p.WaterEnvironments)
@@ -264,7 +223,6 @@ public partial class FinsapContext : DbContext
             entity.ToTable("water_tbl");
 
             entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
                 .HasColumnName("id");
             entity.Property(e => e.WaterType)
                 .HasMaxLength(50)

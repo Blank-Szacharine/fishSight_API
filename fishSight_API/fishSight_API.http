@@ -1,6 +1,37 @@
-@fishSight_API_HostAddress = http://localhost:5241
+# `dotnet run` listens here (the "http" profile); change to your server to test it instead
+@host = http://localhost:5217
 
-GET {{fishSight_API_HostAddress}}/weatherforecast/
+### Fish list (open to everyone, no login needed)
+GET {{host}}/api/fishes
 Accept: application/json
 
-###
+### Log in. Create the account first: dotnet run -- user add tester@example.com --name "Tester"
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "tester@example.com",
+  "password": "change-me-123"
+}
+
+### Who am I? (uses the access token from the login above)
+GET {{host}}/api/auth/me
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Get new tokens. The refresh token used here stops working afterwards.
+# @name refresh
+POST {{host}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.$.refreshToken}}"
+}
+
+### Log out (revokes the refresh token from the latest refresh)
+POST {{host}}/api/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh.response.body.$.refreshToken}}"
+}
