@@ -31,7 +31,12 @@ dotnet run -- user reset-password juan@nfrdi.gov.ph                 # also logs 
 dotnet run -- user disable juan@nfrdi.gov.ph                        # blocks login, ends sessions
 dotnet run -- user enable juan@nfrdi.gov.ph
 dotnet run -- user list
+dotnet run -- user promote juan@nfrdi.gov.ph                        # can use the admin page
+dotnet run -- user demote juan@nfrdi.gov.ph
 ```
+
+Add `--admin` to `user add` to create an admin directly. Admins review photo submissions
+(see SUBMISSIONS.md).
 
 Passwords must be at least 8 characters. Piped input (`echo pw | dotnet run -- user add ...`) is
 accepted for scripts, without the confirmation prompt.

@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Photos sent from the app (Submissions:StoragePath)
+App_Data/

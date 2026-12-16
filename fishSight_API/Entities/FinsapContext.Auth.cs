@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace fishSight_API.Entities;
 
-// Login tables (Database/001_login.sql), in the same "finsap" schema as the fish tables. Kept apart from the scaffolded FinsapContext.cs so
+// Login tables (Database/001_login.sql; is_admin from 002), in the same "finsap" schema as the fish tables. Kept apart from the scaffolded FinsapContext.cs so
 // re-scaffolding the fish tables doesn't wipe them.
 public partial class FinsapContext
 {
@@ -12,6 +12,8 @@ public partial class FinsapContext
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
+        ConfigurePhotoSubmissions(modelBuilder); // FinsapContext.Submissions.cs
+
         modelBuilder.Entity<User>(entity =>
         {
             entity.ToTable("users");
@@ -23,6 +25,7 @@ public partial class FinsapContext
             entity.Property(e => e.DisplayName).HasMaxLength(100).HasColumnName("display_name");
             entity.Property(e => e.PasswordHash).HasMaxLength(255).HasColumnName("password_hash");
             entity.Property(e => e.IsActive).HasColumnName("is_active");
+            entity.Property(e => e.IsAdmin).HasColumnName("is_admin");
             entity.Property(e => e.CreatedAt).HasColumnType("datetime2(0)").HasColumnName("created_at");
             entity.Property(e => e.LastLoginAt).HasColumnType("datetime2(0)").HasColumnName("last_login_at");
         });

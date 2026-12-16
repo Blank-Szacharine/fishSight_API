@@ -14,6 +14,9 @@ public class User
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Can use the web admin page (Database/002_photo_submissions.sql).</summary>
+    public bool IsAdmin { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
