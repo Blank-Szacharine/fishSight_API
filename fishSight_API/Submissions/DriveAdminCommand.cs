@@ -15,6 +15,7 @@ namespace fishSight_API.Submissions;
 ///   dotnet run -- drive connect   Sign in with the Gmail that owns the Drive; prints the refresh token
 ///   dotnet run -- drive status    Where photos go, and how many are waiting or failing
 ///   dotnet run -- drive retry     Retry failed uploads now instead of waiting
+///   dotnet run -- drive resync    Move every photo already in Drive to where it belongs now
 /// </summary>
 public static class DriveAdminCommand
 {
@@ -26,6 +27,8 @@ public static class DriveAdminCommand
           connect   Authorize the Gmail account whose Drive receives the photos (opens a browser)
           status    Show where photos are uploaded and how many are waiting or failing
           retry     Retry failed uploads on the server's next round instead of waiting
+          resync    Move and rename every photo already in Drive to match the current folder
+                    layout (after the layout changes, or if photos were moved by hand)
         """;
 
     public static async Task<int> RunAsync(string[] args, IServiceProvider services)
@@ -37,6 +40,7 @@ public static class DriveAdminCommand
                 ["connect"] => await ConnectAsync(services.GetRequiredService<IOptions<GoogleDriveOptions>>().Value),
                 ["status"] => await StatusAsync(services),
                 ["retry"] => await RetryAsync(services.GetRequiredService<FinsapContext>()),
+                ["resync"] => await ResyncAsync(services.GetRequiredService<FinsapContext>()),
                 _ => Fail(Usage),
             };
         }
@@ -107,17 +111,18 @@ public static class DriveAdminCommand
             {
                 Total = g.Count(),
                 Uploaded = g.Count(s => s.DriveFileId != null),
-                Failing = g.Count(s => s.DriveFileId == null && s.UploadAttempts > 0),
+                Failing = g.Count(s => (s.DriveFileId == null || s.DriveNeedsSync) && s.UploadAttempts > 0),
+                ToMove = g.Count(s => s.DriveFileId != null && s.DriveNeedsSync),
                 Pending = g.Count(s => s.ReviewStatus == ReviewStatuses.Pending),
             })
             .SingleOrDefaultAsync();
 
         Console.WriteLine($"Photos received: {counts?.Total ?? 0}, in Drive: {counts?.Uploaded ?? 0}, " +
                           $"waiting: {(counts?.Total ?? 0) - (counts?.Uploaded ?? 0)} ({counts?.Failing ?? 0} failing), " +
-                          $"awaiting review: {counts?.Pending ?? 0}");
+                          $"awaiting review: {counts?.Pending ?? 0}, reviewed and waiting to move: {counts?.ToMove ?? 0}");
 
         var lastError = await db.PhotoSubmissions.AsNoTracking()
-            .Where(s => s.DriveFileId == null && s.LastUploadError != null)
+            .Where(s => (s.DriveFileId == null || s.DriveNeedsSync) && s.LastUploadError != null)
             .OrderByDescending(s => s.Id)
             .Select(s => new { s.Id, s.LastUploadError, s.NextUploadAt })
             .FirstOrDefaultAsync();
@@ -126,10 +131,22 @@ public static class DriveAdminCommand
         return 0;
     }
 
+    static async Task<int> ResyncAsync(FinsapContext db)
+    {
+        var count = await db.PhotoSubmissions
+            .Where(s => s.DriveFileId != null)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(s => s.DriveNeedsSync, true)
+                .SetProperty(s => s.NextUploadAt, (DateTime?)null)
+                .SetProperty(s => s.UploadAttempts, 0));
+        Console.WriteLine($"{count} photo(s) will be moved to their current place in Drive within a minute by the running API.");
+        return 0;
+    }
+
     static async Task<int> RetryAsync(FinsapContext db)
     {
         var count = await db.PhotoSubmissions
-            .Where(s => s.DriveFileId == null && s.NextUploadAt != null)
+            .Where(s => (s.DriveFileId == null || s.DriveNeedsSync) && s.NextUploadAt != null)
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.NextUploadAt, (DateTime?)null));
         Console.WriteLine($"{count} photo(s) will be retried within a minute by the running API.");
         return 0;

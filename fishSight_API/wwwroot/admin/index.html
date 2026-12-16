@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>FinSnap Review</title>
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body>
+
+  <!-- Sign in -->
+  <main id="signin" class="signin" hidden>
+    <form id="signin-form" class="signin-card" novalidate>
+      <div class="brand brand-dark"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Review</span></div>
+      <h1>Sign in</h1>
+      <p class="muted">For NFRDI admin accounts. Photos sent from the FinSnap app are reviewed here.</p>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <p id="signin-error" class="error" role="alert" hidden></p>
+      <button id="signin-button" type="submit" class="btn btn-primary btn-block">Sign in</button>
+    </form>
+  </main>
+
+  <!-- Review -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Review</span></div>
+      <div class="topbar-user">
+        <span id="user-name"></span>
+        <button id="signout" type="button" class="btn btn-ghost-light">Sign out</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div id="drive-banner" class="banner" role="status" hidden></div>
+
+      <nav class="tabs" role="tablist" aria-label="Photo lists">
+        <button role="tab" data-view="identify" aria-selected="true">Needs identification <span class="count" data-count="needsIdentification">0</span></button>
+        <button role="tab" data-view="samples" aria-selected="false">Samples to check <span class="count" data-count="samplesToCheck">0</span></button>
+        <button role="tab" data-view="reviewed" aria-selected="false">Reviewed <span class="count" data-count="reviewed">0</span></button>
+        <button role="tab" data-view="rejected" aria-selected="false">Rejected <span class="count" data-count="rejected">0</span></button>
+      </nav>
+      <p id="view-hint" class="muted view-hint"></p>
+
+      <section id="grid" class="grid" aria-live="polite"></section>
+      <div id="empty" class="empty" hidden>
+        <div class="empty-mark" aria-hidden="true">✓</div>
+        <h2>All caught up</h2>
+        <p class="muted">Nothing in this list right now.</p>
+      </div>
+      <div class="more"><button id="load-more" type="button" class="btn btn-secondary" hidden>Load more</button></div>
+    </div>
+  </div>
+
+  <!-- One photo -->
+  <dialog id="detail" class="detail" aria-labelledby="detail-title">
+    <div class="detail-photo">
+      <img id="detail-img" alt="Submitted photo">
+      <a id="detail-full" class="photo-open" target="_blank" rel="noopener">Open full size</a>
+    </div>
+    <div class="detail-side">
+      <div class="detail-head">
+        <div>
+          <p id="detail-kind" class="eyebrow"></p>
+          <h2 id="detail-title"></h2>
+        </div>
+        <button id="detail-close" type="button" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <dl id="detail-facts" class="facts"></dl>
+
+      <div id="current-review" class="current-review" hidden></div>
+
+      <form id="review-form" class="review" novalidate>
+        <div id="confirm-row" class="confirm-row" hidden>
+          <button id="confirm-btn" type="button" class="btn btn-primary btn-block"></button>
+          <p class="muted small">Or, if it's a different fish, choose the right species:</p>
+        </div>
+
+        <label for="species">Species</label>
+        <input id="species" list="species-list" autocomplete="off" placeholder="Type a name…">
+        <datalist id="species-list"></datalist>
+        <button id="identify-btn" type="button" class="btn btn-primary btn-block">Save species</button>
+
+        <label for="review-note">Note for other admins <span class="muted">(optional)</span></label>
+        <textarea id="review-note" maxlength="500" rows="2" placeholder="e.g. juvenile; local name ‘lapu-lapu’"></textarea>
+
+        <div class="secondary-actions">
+          <button id="unidentifiable-btn" type="button" class="btn btn-secondary">Can't identify</button>
+          <button id="reject-btn" type="button" class="btn btn-danger-outline">Reject</button>
+          <button id="pending-btn" type="button" class="btn btn-secondary" hidden>Move back to waiting</button>
+        </div>
+        <p id="review-error" class="error" role="alert" hidden></p>
+        <p class="muted small keys">Keys: <kbd>←</kbd> <kbd>→</kbd> previous / next photo, <kbd>Esc</kbd> close.</p>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

@@ -38,6 +38,8 @@ public partial class FinsapContext
             entity.Property(e => e.ReviewedFishId).HasColumnName("reviewed_fish_id");
             entity.Property(e => e.ReviewedBy).HasColumnName("reviewed_by");
             entity.Property(e => e.ReviewedAt).HasColumnType("datetime2(0)").HasColumnName("reviewed_at");
+            entity.Property(e => e.ReviewNote).HasMaxLength(500).HasColumnName("review_note");
+            entity.Property(e => e.DriveNeedsSync).HasColumnName("drive_needs_sync");
 
             entity.HasOne(e => e.User).WithMany()
                 .HasForeignKey(e => e.UserId)
@@ -47,6 +49,14 @@ public partial class FinsapContext
                 .HasForeignKey(e => e.SuggestedFishId)
                 .OnDelete(DeleteBehavior.NoAction)
                 .HasConstraintName("fk_photo_submissions_suggested");
+            entity.HasOne(e => e.ReviewedFish).WithMany()
+                .HasForeignKey(e => e.ReviewedFishId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("fk_photo_submissions_reviewed_fish");
+            entity.HasOne(e => e.Reviewer).WithMany()
+                .HasForeignKey(e => e.ReviewedBy)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("fk_photo_submissions_reviewer");
         });
     }
 }

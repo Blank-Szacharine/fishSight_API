@@ -65,21 +65,25 @@ public sealed class GoogleDriveStorage : IDriveStorage, IDisposable
         return request.ResponseBody.Id;
     }
 
-    public async Task<string> MoveAsync(string fileId, IReadOnlyList<string> folderPath, CancellationToken ct)
+    public async Task<string> UpdateAsync(string fileId, string fileName, string description,
+        IReadOnlyList<string> folderPath, CancellationToken ct)
     {
         var folderId = await EnsureFolderPathAsync(folderPath, ct);
 
         var get = _drive.Files.Get(fileId);
         get.Fields = "parents";
         var file = await get.ExecuteAsync(ct);
+        var oldParents = (file.Parents ?? Array.Empty<string>()).Where(p => p != folderId).ToList();
 
-        var update = _drive.Files.Update(new DriveFile(), fileId);
-        update.AddParents = folderId;
-        update.RemoveParents = string.Join(",", file.Parents ?? Array.Empty<string>());
+        var update = _drive.Files.Update(new DriveFile { Name = fileName, Description = description }, fileId);
+        if (file.Parents?.Contains(folderId) != true) update.AddParents = folderId;
+        if (oldParents.Count > 0) update.RemoveParents = string.Join(",", oldParents);
         update.Fields = "id";
         await update.ExecuteAsync(ct);
         return fileId; // Drive ids don't change on a move
     }
+
+    public string? FileLink(string fileId) => $"https://drive.google.com/file/d/{Uri.EscapeDataString(fileId)}/view";
 
     /// <summary>Returns the id of RootFolder/path..., creating missing folders.</summary>
     public async Task<string> EnsureFolderPathAsync(IReadOnlyList<string> folderPath, CancellationToken ct)

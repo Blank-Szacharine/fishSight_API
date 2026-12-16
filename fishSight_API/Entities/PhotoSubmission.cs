@@ -57,9 +57,22 @@ public class PhotoSubmission
 
     public DateTime? ReviewedAt { get; set; }
 
+    /// <summary>The admin's note (Database/003_admin_review.sql).</summary>
+    public string? ReviewNote { get; set; }
+
+    /// <summary>
+    /// The photo is in Drive but in the wrong folder or under an old name (it was reviewed after
+    /// upload); the uploader moves and renames it.
+    /// </summary>
+    public bool DriveNeedsSync { get; set; }
+
     public virtual User User { get; set; } = null!;
 
     public virtual Fish? SuggestedFish { get; set; }
+
+    public virtual Fish? ReviewedFish { get; set; }
+
+    public virtual User? Reviewer { get; set; }
 }
 
 public static class SubmissionKinds
@@ -80,4 +93,10 @@ public static class ReviewStatuses
     public const string Confirmed = "confirmed";
     public const string Unidentifiable = "unidentifiable";
     public const string Rejected = "rejected";
+
+    /// <summary>Statuses an admin can set; "identified" and "confirmed" need a species.</summary>
+    public static bool IsValid(string? status) =>
+        status is Pending or Identified or Confirmed or Unidentifiable or Rejected;
+
+    public static bool NeedsSpecies(string status) => status is Identified or Confirmed;
 }

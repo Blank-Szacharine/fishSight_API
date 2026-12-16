@@ -14,24 +14,63 @@ Guests never see this option. Users don't get an answer back in the app.
 2. A background uploader in the API puts the photo in Google Drive, usually within a second.
    If Drive can't be reached, the photo stays on the server and is retried with growing waits
    (up to every 6 hours). Nothing is lost.
-3. Admins review photos on the admin page (coming in the next step) and in Drive.
+3. Admins review photos on the [admin page](#admin-review-page). The uploader then moves and
+   renames each reviewed photo in Drive, so Drive always matches the reviews.
 
 Drive layout, inside the folder `FinSnap Submissions`:
 
 ```
-Needs identification/2026-12/2026-12-16_000001_unidentified.jpg
-Training samples/Tilapia/2026-12-16_000002_Tilapia.jpg
-Reviewed/<Species>/      (admin page, next step)
-Rejected/                (admin page, next step)
+Recognized Images/
+    Tilapia/2026-12-16_000002_Tilapia.jpg     photos of a known species
+    Bangus/...
+Unrecognized Images/
+    2026-12-16_000001_unidentified.jpg        the app couldn't recognize it
+Rejected/
+    2026-12-16_000004_rejected.jpg            not usable
 ```
 
-Each file's **Details** panel in Drive shows who sent it, when, the app's guess, the user's note
-and the location (only if the user shared it).
+- **Samples** (the app recognized the fish) go straight to `Recognized Images/<species>`. The
+  species folder is created when its first photo arrives.
+- **Unrecognized photos** go to `Unrecognized Images`. When an admin identifies one, it moves to
+  `Recognized Images/<species>` and is renamed after the species. Photos nobody could identify
+  stay in `Unrecognized Images`.
+- If an admin corrects a sample's species, it moves to the right species folder.
+
+A sample's species is the app's guess until an admin confirms it, so it can be wrong; the admin
+page shows which ones are checked. Each file's **Details** panel in Drive shows who sent it,
+when, the app's guess, the user's note, the location (only if the user shared it) and, once
+reviewed, the answer, who gave it and their note.
+
+Move photos with the admin page, not by hand in Drive: the page is the record, and a photo moved
+in Drive would be moved back the next time it's reviewed.
+
+## Admin review page
+
+Open **`http://<api-server>/admin/`** and sign in with an **admin** account (see
+[Commands](#commands): `user add --admin` or `user promote`). Other accounts are turned away.
+
+- **Needs identification**: choose the species from the list, or **Can't identify**.
+- **Samples to check**: **Confirm** the app's species in one click, or choose the right one.
+- **Reviewed** and **Rejected**: open a photo to change the answer or **Move back to waiting**.
+- **Reject** anything unusable (no fish, too blurry, duplicates). An optional note is kept for other admins.
+- After each answer the next photo opens. Keys: ← → previous / next, Esc close.
+
+The answer is saved at once; Drive follows within a minute (a banner shows if Drive is behind or
+failing). Users don't get the answer in the app. Demoting or disabling an admin locks them out of
+the page immediately.
+
+The page is plain files in `wwwroot/admin/`, served by the API, with no outside scripts or fonts.
+Like app sign-in, it uses plain HTTP on the office network, so admin passwords cross the network
+unencrypted: keep the API off the internet, or put it behind HTTPS.
 
 ## Database
 
-`Database/002_photo_submissions.sql` adds `finsap.photo_submissions` and an `is_admin` column on
-`finsap.users`. It has already been applied to `finsap` on 10.0.224.16 and is safe to run again.
+- `Database/002_photo_submissions.sql` adds `finsap.photo_submissions` and an `is_admin` column
+  on `finsap.users`.
+- `Database/003_admin_review.sql` adds the admin's note and the flag that tells the uploader to
+  move a reviewed photo in Drive.
+
+Both have been applied to `finsap` on 10.0.224.16 and are safe to run again.
 
 ## Google setup (one time, with the Gmail account that will own the photos)
 
@@ -85,8 +124,9 @@ set up.
 
 ```bash
 dotnet run -- drive connect     # authorize the Gmail (see above)
-dotnet run -- drive status      # where photos go; how many are waiting or failing; latest error
-dotnet run -- drive retry       # retry failed uploads now instead of waiting
+dotnet run -- drive status      # where photos go; how many are waiting, failing or waiting to move; latest error
+dotnet run -- drive retry       # retry failed uploads and moves now instead of waiting
+dotnet run -- drive resync      # move every photo already in Drive to where it belongs now
 
 dotnet run -- user add <email> --name "<name>" --admin   # new admin account
 dotnet run -- user promote <email>                        # make an account an admin
@@ -111,3 +151,18 @@ dotnet run -- user demote <email>
 Responses: `201` with `{ id, clientId, receivedAt, alreadyReceived: false }`; `200` with
 `alreadyReceived: true` for a repeat; `400` for invalid fields; `401` when not signed in or the
 account is disabled; `429` over the daily limit.
+
+### Admin API
+
+Admin accounts only (`401` when not signed in, `403` for other accounts). Used by the admin page.
+
+| | |
+|---|---|
+| `GET /api/admin/summary` | How many photos are in each list, and whether Drive is behind. |
+| `GET /api/admin/submissions?view=identify\|samples\|reviewed\|rejected&page=1&pageSize=24` | One page of a list. |
+| `GET /api/admin/submissions/{id}` | One photo's details. |
+| `GET /api/admin/submissions/{id}/photo` | The photo itself. |
+| `POST /api/admin/submissions/{id}/review` | `{ status, fishId, note }`. `status`: `identified` (needs `fishId`), `confirmed` (a sample's own species), `unidentifiable`, `rejected`, or `pending` to undo. |
+| `GET /api/admin/species` | Species to choose from. |
+
+`GET /api/auth/me` and the login response include `isAdmin`.

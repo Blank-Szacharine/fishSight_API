@@ -6,8 +6,9 @@ namespace fishSight_API.Submissions;
 
 /// <summary>
 /// Uploads received photos to Google Drive in the background, so the app gets its answer as soon
-/// as the photo is saved on the server. Failed uploads are retried with growing waits (up to
-/// 6 hours); nothing is lost while Google or the Gmail authorization is unavailable.
+/// as the photo is saved on the server, and moves photos in Drive after an admin reviews them
+/// (see <see cref="DriveLayout"/>). Failures are retried with growing waits (up to 6 hours);
+/// nothing is lost while Google or the Gmail authorization is unavailable.
 /// </summary>
 public sealed class DriveUploadWorker : BackgroundService
 {
@@ -75,7 +76,9 @@ public sealed class DriveUploadWorker : BackgroundService
         var due = await db.PhotoSubmissions
             .Include(s => s.User)
             .Include(s => s.SuggestedFish)
-            .Where(s => s.DriveFileId == null && (s.NextUploadAt == null || s.NextUploadAt <= now))
+            .Include(s => s.ReviewedFish)
+            .Include(s => s.Reviewer)
+            .Where(s => (s.DriveFileId == null || s.DriveNeedsSync) && (s.NextUploadAt == null || s.NextUploadAt <= now))
             .OrderBy(s => s.Id)
             .Take(BatchSize)
             .ToListAsync(ct);
@@ -90,22 +93,28 @@ public sealed class DriveUploadWorker : BackgroundService
 
     async Task UploadOneAsync(PhotoSubmission s, CancellationToken ct)
     {
-        var species = s.SuggestedFish?.GeneralName;
-        var path = Path.Combine(_options.ResolveStoragePath(_env.ContentRootPath), s.StoragePath);
         try
         {
-            await using var photo = File.OpenRead(path);
-            s.DriveFileId = await _drive.UploadAsync(
-                photo,
-                DriveLayout.FileName(s, species),
-                s.ContentType,
-                DriveLayout.Description(s, s.User.Email, species),
-                DriveLayout.InitialFolder(s, species),
-                ct);
-            s.UploadedAt = DateTime.UtcNow;
+            if (s.DriveFileId == null)
+            {
+                // Straight into its current place, so a photo reviewed before upload needs no move.
+                var path = Path.Combine(_options.ResolveStoragePath(_env.ContentRootPath), s.StoragePath);
+                await using var photo = File.OpenRead(path);
+                s.DriveFileId = await _drive.UploadAsync(
+                    photo, DriveLayout.FileName(s), s.ContentType, DriveLayout.Description(s), DriveLayout.Folder(s), ct);
+                s.UploadedAt = DateTime.UtcNow;
+                _logger.LogInformation("Uploaded photo submission {Id} to Drive", s.Id);
+            }
+            else
+            {
+                s.DriveFileId = await _drive.UpdateAsync(
+                    s.DriveFileId, DriveLayout.FileName(s), DriveLayout.Description(s), DriveLayout.Folder(s), ct);
+                _logger.LogInformation("Moved photo submission {Id} in Drive", s.Id);
+            }
+            s.DriveNeedsSync = false;
+            s.UploadAttempts = 0;
             s.LastUploadError = null;
             s.NextUploadAt = null;
-            _logger.LogInformation("Uploaded photo submission {Id} to Drive", s.Id);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -113,7 +122,7 @@ public sealed class DriveUploadWorker : BackgroundService
             var wait = TimeSpan.FromMinutes(Math.Min(Math.Pow(2, s.UploadAttempts), MaxRetryWait.TotalMinutes));
             s.NextUploadAt = DateTime.UtcNow + wait;
             s.LastUploadError = Truncate($"{ex.GetType().Name}: {ex.Message}", 500);
-            _logger.LogWarning(ex, "Uploading photo submission {Id} failed (attempt {Attempt}); retrying in {Wait}",
+            _logger.LogWarning(ex, "Drive update for photo submission {Id} failed (attempt {Attempt}); retrying in {Wait}",
                 s.Id, s.UploadAttempts, wait);
         }
     }

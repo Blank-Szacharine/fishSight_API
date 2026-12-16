@@ -13,8 +13,15 @@ public interface IDriveStorage
     Task<string> UploadAsync(Stream content, string fileName, string contentType, string description,
         IReadOnlyList<string> folderPath, CancellationToken ct);
 
-    /// <summary>Moves a file into RootFolder/folderPath... (used when admins review a photo). Returns its id afterwards.</summary>
-    Task<string> MoveAsync(string fileId, IReadOnlyList<string> folderPath, CancellationToken ct);
+    /// <summary>
+    /// Moves a file into RootFolder/folderPath..., renaming it and replacing its description (used
+    /// after an admin reviews a photo). Returns its id afterwards.
+    /// </summary>
+    Task<string> UpdateAsync(string fileId, string fileName, string description, IReadOnlyList<string> folderPath,
+        CancellationToken ct);
+
+    /// <summary>A link admins can open, or null when there's none (e.g. the local stand-in).</summary>
+    string? FileLink(string fileId);
 }
 
 /// <summary>Used when nothing is configured: never uploads.</summary>
@@ -24,6 +31,7 @@ public sealed class UnconfiguredDriveStorage : IDriveStorage
     public string Describe() => "not configured (photos wait on the server)";
     public Task<string> UploadAsync(Stream content, string fileName, string contentType, string description,
         IReadOnlyList<string> folderPath, CancellationToken ct) => throw new InvalidOperationException("Google Drive is not configured.");
-    public Task<string> MoveAsync(string fileId, IReadOnlyList<string> folderPath, CancellationToken ct) =>
-        throw new InvalidOperationException("Google Drive is not configured.");
+    public Task<string> UpdateAsync(string fileId, string fileName, string description, IReadOnlyList<string> folderPath,
+        CancellationToken ct) => throw new InvalidOperationException("Google Drive is not configured.");
+    public string? FileLink(string fileId) => null;
 }

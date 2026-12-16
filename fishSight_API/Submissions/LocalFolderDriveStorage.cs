@@ -33,16 +33,23 @@ public sealed class LocalFolderDriveStorage : IDriveStorage
         return Path.GetRelativePath(_root, path).Replace('\\', '/');
     }
 
-    public Task<string> MoveAsync(string fileId, IReadOnlyList<string> folderPath, CancellationToken ct)
+    public async Task<string> UpdateAsync(string fileId, string fileName, string description,
+        IReadOnlyList<string> folderPath, CancellationToken ct)
     {
         var source = Path.Combine(_root, fileId);
         var folder = FolderFor(folderPath);
         Directory.CreateDirectory(folder);
-        var target = Path.Combine(folder, Path.GetFileName(source));
-        File.Move(source, target, overwrite: true);
-        if (File.Exists(source + ".txt")) File.Move(source + ".txt", target + ".txt", overwrite: true);
-        return Task.FromResult(Path.GetRelativePath(_root, target).Replace('\\', '/'));
+        var target = Path.Combine(folder, SafeName(fileName));
+        if (source != target)
+        {
+            File.Move(source, target, overwrite: true);
+            File.Delete(source + ".txt");
+        }
+        await File.WriteAllTextAsync(target + ".txt", description, ct);
+        return Path.GetRelativePath(_root, target).Replace('\\', '/');
     }
+
+    public string? FileLink(string fileId) => null;
 
     string FolderFor(IReadOnlyList<string> folderPath) =>
         Path.Combine(new[] { _root }.Concat(folderPath.Select(SafeName)).ToArray());
