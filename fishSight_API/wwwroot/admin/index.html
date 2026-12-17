@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>FinSnap Admin</title>
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body>
+
+  <!-- Sign in -->
+  <main id="signin" class="signin" hidden>
+    <form id="signin-form" class="signin-card" novalidate>
+      <div class="brand brand-dark"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Admin</span></div>
+      <h1>Sign in</h1>
+      <p class="muted">For NFRDI admin accounts. Photos sent from the FinSnap app are reviewed here.</p>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <p id="signin-error" class="error" role="alert" hidden></p>
+      <button id="signin-button" type="submit" class="btn btn-primary btn-block">Sign in</button>
+    </form>
+  </main>
+
+  <!-- Review -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Admin</span></div>
+        <nav class="topnav" aria-label="Sections">
+          <button type="button" data-section="photos" aria-current="page">Photos</button>
+          <button type="button" data-section="export">Training data</button>
+          <button type="button" data-section="users">Users</button>
+        </nav>
+      </div>
+      <div class="topbar-user">
+        <span id="user-name"></span>
+        <button id="signout" type="button" class="btn btn-ghost-light">Sign out</button>
+      </div>
+    </header>
+
+    <div class="container">
+     <div id="photos-section">
+      <div id="drive-banner" class="banner" role="status" hidden></div>
+
+      <nav class="tabs" role="tablist" aria-label="Photo lists">
+        <button role="tab" data-view="identify" aria-selected="true">Needs identification <span class="count" data-count="needsIdentification">0</span></button>
+        <button role="tab" data-view="samples" aria-selected="false">Samples to check <span class="count" data-count="samplesToCheck">0</span></button>
+        <button role="tab" data-view="reviewed" aria-selected="false">Reviewed <span class="count" data-count="reviewed">0</span></button>
+        <button role="tab" data-view="rejected" aria-selected="false">Rejected <span class="count" data-count="rejected">0</span></button>
+      </nav>
+      <p id="view-hint" class="muted view-hint"></p>
+
+      <section id="grid" class="grid" aria-live="polite"></section>
+      <div id="empty" class="empty" hidden>
+        <div class="empty-mark" aria-hidden="true">✓</div>
+        <h2>All caught up</h2>
+        <p class="muted">Nothing in this list right now.</p>
+      </div>
+      <div class="more"><button id="load-more" type="button" class="btn btn-secondary" hidden>Load more</button></div>
+     </div>
+
+     <!-- Training export -->
+     <div id="export-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1>Training data</h1>
+          <p class="muted">Photos whose species an admin checked, ready to add to the model's training set (YOLOv8 train/val folders).</p>
+        </div>
+        <button id="export-download" type="button" class="btn btn-primary">Download ZIP</button>
+      </div>
+      <div class="export-filter">
+        <label for="export-since">Only photos reviewed since <span class="muted">(optional)</span></label>
+        <div class="filter-row">
+          <input id="export-since" type="date">
+          <button id="export-clear" type="button" class="btn btn-secondary btn-small" hidden>All photos</button>
+        </div>
+      </div>
+      <p id="export-total" class="export-total"></p>
+      <div class="table-wrap">
+        <table class="users export-table">
+          <thead><tr><th>Species</th><th class="num">Train</th><th class="num">Val</th><th class="num">Total</th></tr></thead>
+          <tbody id="export-body"></tbody>
+        </table>
+      </div>
+      <p class="muted small export-note">Samples nobody has checked, unidentified and rejected photos are not included. The ZIP has a README on how to retrain.</p>
+     </div>
+
+     <!-- Users -->
+     <div id="users-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1>Users</h1>
+          <p class="muted">FinSnap has no sign-up: accounts are made here. Give each person their email and password.</p>
+        </div>
+        <button id="add-user" type="button" class="btn btn-primary">Add user</button>
+      </div>
+      <div class="table-wrap">
+        <table class="users">
+          <thead>
+            <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th class="num">Photos sent</th><th>Last sign-in</th><th><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+     </div>
+    </div>
+  </div>
+
+  <!-- Add user / set password -->
+  <dialog id="user-dialog" class="modal" aria-labelledby="user-dialog-title">
+    <form id="user-form" novalidate>
+      <div class="detail-head">
+        <h2 id="user-dialog-title">Add user</h2>
+        <button id="user-dialog-close" type="button" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <p id="user-dialog-intro" class="muted small"></p>
+
+      <div id="user-fields">
+        <label for="user-name-input">Name</label>
+        <input id="user-name-input" autocomplete="off" maxlength="100" placeholder="e.g. Juan Dela Cruz">
+        <label for="user-email">Email</label>
+        <input id="user-email" type="email" autocomplete="off" placeholder="name@example.com">
+      </div>
+
+      <label for="user-password">Password</label>
+      <div class="password-row">
+        <input id="user-password" type="password" autocomplete="new-password" minlength="8" maxlength="128">
+        <button id="user-password-show" type="button" class="btn btn-secondary">Show</button>
+        <button id="user-password-generate" type="button" class="btn btn-secondary">Generate</button>
+      </div>
+      <p class="muted small">At least 8 characters. You'll need to give it to the person, so copy it before saving.</p>
+
+      <label id="user-admin-row" class="check"><input id="user-admin" type="checkbox"> Admin: can use this admin page</label>
+
+      <p id="user-error" class="error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button id="user-cancel" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="user-save" type="submit" class="btn btn-primary">Create account</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- One photo -->
+  <dialog id="detail" class="detail" aria-labelledby="detail-title">
+    <div class="detail-photo">
+      <img id="detail-img" alt="Submitted photo">
+      <a id="detail-full" class="photo-open" target="_blank" rel="noopener">Open full size</a>
+    </div>
+    <div class="detail-side">
+      <div class="detail-head">
+        <div>
+          <p id="detail-kind" class="eyebrow"></p>
+          <h2 id="detail-title"></h2>
+        </div>
+        <button id="detail-close" type="button" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <dl id="detail-facts" class="facts"></dl>
+
+      <div id="current-review" class="current-review" hidden></div>
+
+      <form id="review-form" class="review" novalidate>
+        <div id="confirm-row" class="confirm-row" hidden>
+          <button id="confirm-btn" type="button" class="btn btn-primary btn-block"></button>
+          <p class="muted small">Or, if it's a different fish, choose the right species:</p>
+        </div>
+
+        <label for="species">Species</label>
+        <input id="species" list="species-list" autocomplete="off" placeholder="Type a name…">
+        <datalist id="species-list"></datalist>
+        <button id="identify-btn" type="button" class="btn btn-primary btn-block">Save species</button>
+
+        <label for="review-note">Note for other admins <span class="muted">(optional)</span></label>
+        <textarea id="review-note" maxlength="500" rows="2" placeholder="e.g. juvenile; local name ‘lapu-lapu’"></textarea>
+
+        <div class="secondary-actions">
+          <button id="unidentifiable-btn" type="button" class="btn btn-secondary">Can't identify</button>
+          <button id="reject-btn" type="button" class="btn btn-danger-outline">Reject</button>
+          <button id="pending-btn" type="button" class="btn btn-secondary" hidden>Move back to waiting</button>
+        </div>
+        <p id="review-error" class="error" role="alert" hidden></p>
+        <p class="muted small keys">Keys: <kbd>←</kbd> <kbd>→</kbd> previous / next photo, <kbd>Esc</kbd> close.</p>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
