@@ -63,6 +63,24 @@ The page is plain files in `wwwroot/admin/`, served by the API, with no outside 
 Like app sign-in, it uses plain HTTP on the office network, so admin passwords cross the network
 unencrypted: keep the API off the internet, or put it behind HTTPS.
 
+## Fish details
+
+On the admin page, **Fish** lists every species with its photo; click one to edit what the app's
+encyclopedia, species pages and identification results show:
+
+- Photo (JPEG or PNG; large photos are shrunk to 1280 px in the browser), common and scientific
+  name, family, local names, water types (fresh, marine, brackish) and the regions it's found in
+- Description, distribution, biology, life cycle, and size (maturity, maximum length, other)
+
+**Add species** creates a new one (a photo is required). The app shows it in the encyclopedia
+right away, but can't identify it from a photo until the model is retrained with it.
+**Delete species** works only when no submitted photo is labelled with it. **Families** adds,
+renames and describes fish families; a family can be deleted once no species uses it.
+
+The app finds a recognized species' details by its exact common name, so common names must be
+unique, and renaming a species the model recognizes needs a retrained model too (the page warns).
+Changes take effect in the app immediately: it reads the fish data from the API each time.
+
 ## Training export
 
 On the admin page, **Training data** lists how many checked photos each species has and
@@ -183,6 +201,12 @@ Admin accounts only (`401` when not signed in, `403` for other accounts). Used b
 
 | `GET /api/admin/export/summary?since=` | Checked photos per species (train / val). `since` is an optional UTC time. |
 | `GET /api/admin/export?since=` | The training ZIP. Headers `X-Export-Photos` and `X-Export-Missing` (photos missing on the server, skipped). |
+| `GET /api/admin/fish` | Species list. |
+| `GET /api/admin/fish/options` | Families, water types and regions to choose from. |
+| `GET /api/admin/fish/{id}` · `GET /api/admin/fish/{id}/image` | One species' details · its photo. |
+| `POST /api/admin/fish` · `PUT /api/admin/fish/{id}` | Add · update a species (JSON; photo as `imageBase64`, required when adding). |
+| `DELETE /api/admin/fish/{id}` | Delete a species (`409` if submitted photos use it). |
+| `POST /api/admin/fish/families` · `PUT` · `DELETE /api/admin/fish/families/{id}` | Manage families (`409` when deleting one in use). |
 | `GET /api/admin/users` | All accounts, with role, status, photos sent and last sign-in. |
 | `POST /api/admin/users` | `{ email, name, password, isAdmin }`. `409` if the email already has an account. |
 | `PATCH /api/admin/users/{id}` | Any of `{ name, isAdmin, isActive }`. Not for your own role or status (`400`). |

@@ -32,6 +32,7 @@
         <div class="brand"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Admin</span></div>
         <nav class="topnav" aria-label="Sections">
           <button type="button" data-section="photos" aria-current="page">Photos</button>
+          <button type="button" data-section="fish">Fish</button>
           <button type="button" data-section="export">Training data</button>
           <button type="button" data-section="users">Users</button>
         </nav>
@@ -61,6 +62,23 @@
         <p class="muted">Nothing in this list right now.</p>
       </div>
       <div class="more"><button id="load-more" type="button" class="btn btn-secondary" hidden>Load more</button></div>
+     </div>
+
+     <!-- Fish -->
+     <div id="fish-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1>Fish</h1>
+          <p class="muted">What the FinSnap app shows for each species: the encyclopedia, species pages and identification results.</p>
+        </div>
+        <div class="head-actions">
+          <button id="families-open" type="button" class="btn btn-secondary">Families</button>
+          <button id="fish-add" type="button" class="btn btn-primary">Add species</button>
+        </div>
+      </div>
+      <input id="fish-search" class="search" type="search" placeholder="Search by common, scientific or local name" autocomplete="off">
+      <section id="fish-grid" class="grid fish-grid" aria-live="polite"></section>
+      <p id="fish-empty" class="muted empty-line" hidden>No species match.</p>
      </div>
 
      <!-- Training export -->
@@ -109,6 +127,96 @@
      </div>
     </div>
   </div>
+
+  <!-- One species -->
+  <dialog id="fish-dialog" class="modal modal-wide" aria-labelledby="fish-dialog-title">
+    <form id="fish-form" novalidate>
+      <div class="detail-head">
+        <div>
+          <p id="fish-dialog-eyebrow" class="eyebrow"></p>
+          <h2 id="fish-dialog-title">Add species</h2>
+        </div>
+        <button id="fish-dialog-close" type="button" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="fish-top">
+        <div class="fish-photo">
+          <div class="fish-photo-frame"><img id="fish-img" alt="Species photo" hidden><span id="fish-img-empty" class="muted small">No photo</span></div>
+          <label class="btn btn-secondary btn-small file-btn">Choose photo<input id="fish-img-input" type="file" accept="image/jpeg,image/png"></label>
+          <p class="muted small">JPEG or PNG. Large photos are shrunk to 1280 px.</p>
+        </div>
+        <div class="fish-basics">
+          <label for="fish-name">Common name</label>
+          <input id="fish-name" maxlength="50" autocomplete="off" placeholder="e.g. Tilapia">
+          <p id="fish-rename-warning" class="warn small" hidden>The app's photo identification finds this species by its common name. After renaming, a photo identified as the old name won't show these details until the model is retrained with the new name.</p>
+          <label for="fish-scientific">Scientific name</label>
+          <input id="fish-scientific" maxlength="50" autocomplete="off" placeholder="e.g. Oreochromis niloticus">
+          <label for="fish-family">Family</label>
+          <select id="fish-family"></select>
+        </div>
+      </div>
+
+      <label for="fish-local-input">Local names</label>
+      <div id="fish-local-names" class="tag-list"></div>
+      <div class="filter-row">
+        <input id="fish-local-input" maxlength="50" autocomplete="off" placeholder="Add a local name, then press Enter">
+        <button id="fish-local-add" type="button" class="btn btn-secondary btn-small">Add</button>
+      </div>
+
+      <fieldset class="checks">
+        <legend>Water type</legend>
+        <div id="fish-waters" class="check-grid"></div>
+      </fieldset>
+
+      <fieldset class="checks">
+        <legend>Found in regions <button id="fish-regions-all" type="button" class="link-btn">Select all</button> · <button id="fish-regions-none" type="button" class="link-btn">Clear</button></legend>
+        <div id="fish-regions" class="check-grid"></div>
+      </fieldset>
+
+      <label for="fish-description">Description</label>
+      <textarea id="fish-description" rows="3"></textarea>
+      <label for="fish-distribution">Distribution</label>
+      <textarea id="fish-distribution" rows="3"></textarea>
+      <label for="fish-biology">Biology</label>
+      <textarea id="fish-biology" rows="3"></textarea>
+      <label for="fish-lifecycle">Life cycle</label>
+      <textarea id="fish-lifecycle" rows="3"></textarea>
+
+      <div class="three-col">
+        <div><label for="fish-maturity">Size at maturity</label><input id="fish-maturity" maxlength="255" placeholder="e.g. Lm 19.0, range 13 - 20 cm"></div>
+        <div><label for="fish-maxlength">Maximum length</label><input id="fish-maxlength" maxlength="255" placeholder="e.g. 45.7 cm TL"></div>
+        <div><label for="fish-other">Other size facts</label><input id="fish-other" maxlength="255" placeholder="e.g. max. weight 4.3 kg"></div>
+      </div>
+
+      <p id="fish-error" class="error" role="alert" hidden></p>
+      <div class="modal-actions spread">
+        <button id="fish-delete" type="button" class="btn btn-danger-outline">Delete species</button>
+        <div class="modal-actions-right">
+          <button id="fish-cancel" type="button" class="btn btn-secondary">Cancel</button>
+          <button id="fish-save" type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Families -->
+  <dialog id="families-dialog" class="modal modal-wide" aria-labelledby="families-title">
+    <div class="detail-head">
+      <h2 id="families-title">Fish families</h2>
+      <button id="families-close" type="button" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <p class="muted small">Each species belongs to one family, shown on its page in the app.</p>
+    <div id="families-list" class="families"></div>
+    <form id="family-add-form" class="family-card family-new" novalidate>
+      <h3>Add a family</h3>
+      <label for="family-new-name">Name</label>
+      <input id="family-new-name" maxlength="100" autocomplete="off" placeholder="e.g. Lutjanidae">
+      <label for="family-new-description">Description</label>
+      <textarea id="family-new-description" rows="2"></textarea>
+      <p id="family-new-error" class="error" role="alert" hidden></p>
+      <div class="modal-actions"><button type="submit" class="btn btn-primary btn-small">Add family</button></div>
+    </form>
+  </dialog>
 
   <!-- Add user / set password -->
   <dialog id="user-dialog" class="modal" aria-labelledby="user-dialog-title">
