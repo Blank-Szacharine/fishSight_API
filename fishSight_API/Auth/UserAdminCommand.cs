@@ -22,7 +22,7 @@ namespace fishSight_API.Auth;
 public static class UserAdminCommand
 {
     public const string Verb = "user";
-    const int MinPasswordLength = 8;
+    public const int MinPasswordLength = 8;
 
     const string Usage = """
         Usage: dotnet run -- user <command>
@@ -160,7 +160,7 @@ public static class UserAdminCommand
         return db.Users.SingleOrDefaultAsync(u => u.Email == normalized);
     }
 
-    static bool IsValidEmail(string email) =>
+    public static bool IsValidEmail(string email) =>
         MailAddress.TryCreate(email, out var parsed) && parsed.Address == email && email.Contains('.');
 
     /// <summary>Asks twice at a hidden prompt; piped input is read as one line (no confirmation).</summary>

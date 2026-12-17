@@ -23,7 +23,17 @@ accounts with the command below.
 
 ## Managing accounts
 
-Run from the `fishSight_API` project folder, on a machine that can reach the database:
+**On the admin page** (`http://<api-server>/admin/` → **Users**), an admin can:
+
+- **Add user**: name, email, password (**Generate** makes one) and whether they're an admin.
+  Give the person their email and password; there's no sign-up and no email is sent.
+- **Set password**: the user is signed out everywhere and signs in with the new one.
+- **Make admin / Remove admin**, **Disable / Enable** (disabling signs them out at once).
+
+Admins can't disable their own account or remove their own admin rights, so there's always an
+admin left who can sign in. The first admin has to be created with the command below.
+
+**From the command line**, in the `fishSight_API` project folder, on a machine that can reach the database:
 
 ```bash
 dotnet run -- user add juan@nfrdi.gov.ph --name "Juan Dela Cruz"   # asks for the password twice

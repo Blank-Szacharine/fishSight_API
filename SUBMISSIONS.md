@@ -165,4 +165,9 @@ Admin accounts only (`401` when not signed in, `403` for other accounts). Used b
 | `POST /api/admin/submissions/{id}/review` | `{ status, fishId, note }`. `status`: `identified` (needs `fishId`), `confirmed` (a sample's own species), `unidentifiable`, `rejected`, or `pending` to undo. |
 | `GET /api/admin/species` | Species to choose from. |
 
-`GET /api/auth/me` and the login response include `isAdmin`.
+| `GET /api/admin/users` | All accounts, with role, status, photos sent and last sign-in. |
+| `POST /api/admin/users` | `{ email, name, password, isAdmin }`. `409` if the email already has an account. |
+| `PATCH /api/admin/users/{id}` | Any of `{ name, isAdmin, isActive }`. Not for your own role or status (`400`). |
+| `POST /api/admin/users/{id}/password` | `{ password }`. Signs the user out everywhere. |
+
+`GET /api/auth/me` and the login response include `isAdmin`. Accounts are described in LOGIN.md.

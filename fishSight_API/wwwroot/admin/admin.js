@@ -1,4 +1,5 @@
-// FinSnap admin review page. Talks to the same server's /api/auth and /api/admin endpoints.
+// FinSnap admin page: reviewing photos and managing accounts. Talks to the same server's
+// /api/auth and /api/admin endpoints.
 // Text from users (notes, names) is only ever set with textContent, never as HTML.
 "use strict";
 
@@ -25,6 +26,9 @@ const state = {
   photoUrls: new Map(),       // submission id -> object URL
   current: -1,                // index in items of the open photo
   refreshing: null,
+  section: "photos",
+  users: [],
+  userDialog: null,           // { mode: "add" } or { mode: "password", user }
 };
 
 // ---------- Session and API ----------
@@ -147,6 +151,8 @@ async function signOut() {
 function signedOut(message) {
   saveSession(null);
   if ($("detail").open) $("detail").close();
+  if ($("user-dialog").open) $("user-dialog").close();
+  state.users = [];
   for (const url of state.photoUrls.values()) URL.revokeObjectURL(url);
   state.photoUrls.clear();
   $("app").hidden = true;
@@ -162,7 +168,9 @@ async function start() {
   $("signin").hidden = true;
   $("app").hidden = false;
   $("user-name").textContent = state.session.user.displayName || state.session.user.email;
-  await Promise.all([loadSpecies(), loadSummary(), loadView("identify")]);
+  state.view = "identify";
+  loadSpecies();
+  showSection("photos");
 }
 
 async function loadSummary() {
@@ -503,6 +511,182 @@ function saveSpecies() {
   review(isOwnGuess ? "confirmed" : "identified", species.id);
 }
 
+// ---------- Sections ----------
+
+function showSection(section) {
+  state.section = section;
+  document.querySelectorAll(".topnav button").forEach((b) => {
+    if (b.dataset.section === section) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  $("photos-section").hidden = section !== "photos";
+  $("users-section").hidden = section !== "users";
+  if (section === "users") loadUsers();
+  else { loadSummary(); loadView(state.view); }
+}
+
+// ---------- Users ----------
+
+async function loadUsers() {
+  try {
+    state.users = await (await api("/api/admin/users")).json();
+    renderUsers();
+  } catch (e) {
+    if (e.message !== "Signed out") toast(e.message, true);
+  }
+}
+
+function renderUsers() {
+  const body = $("users-body");
+  if (state.users.length === 0) {
+    const row = document.createElement("tr");
+    row.className = "empty-row";
+    const cell = text("td", "No accounts yet. Use Add user to create one.");
+    cell.colSpan = 7;
+    row.append(cell);
+    body.replaceChildren(row);
+    return;
+  }
+  body.replaceChildren(...state.users.map(userRow));
+}
+
+function userRow(user) {
+  const row = document.createElement("tr");
+  if (!user.isActive) row.className = "disabled";
+
+  const name = text("td", user.name, "name");
+  if (user.isYou) name.append(" ", chip("You", "chip-plain"));
+  const role = document.createElement("td");
+  role.className = "chip-cell";
+  role.append(user.isAdmin ? chip("Admin", "") : chip("User", "chip-plain"));
+  const status = document.createElement("td");
+  status.className = "chip-cell";
+  status.append(user.isActive ? chip("Active", "") : chip("Disabled", "chip-danger"));
+
+  const actions = document.createElement("td");
+  const group = document.createElement("div");
+  group.className = "row-actions";
+  group.append(actionButton("Set password", "btn-secondary", () => openUserDialog("password", user)));
+  if (!user.isYou) {
+    group.append(actionButton(user.isAdmin ? "Remove admin" : "Make admin", "btn-secondary",
+      () => updateUser(user, { isAdmin: !user.isAdmin })));
+    group.append(user.isActive
+      ? actionButton("Disable", "btn-danger-outline", () => updateUser(user, { isActive: false }))
+      : actionButton("Enable", "btn-secondary", () => updateUser(user, { isActive: true })));
+  }
+  actions.append(group);
+
+  actions.className = "actions-cell";
+  row.append(name, text("td", user.email, "email"), role, status, text("td", String(user.photos), "num photos"),
+    text("td", user.lastLoginAt ? formatDate(user.lastLoginAt, true) : "Never", "last"), actions);
+  return row;
+}
+
+function actionButton(label, kind, onClick) {
+  const button = text("button", label, `btn btn-small ${kind}`);
+  button.type = "button";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try { await onClick(); } finally { button.disabled = false; }
+  });
+  return button;
+}
+
+async function updateUser(user, change) {
+  if (change.isActive === false &&
+      !confirm(`Disable ${user.name}'s account? They are signed out at once and can't sign in until you enable it again.`)) return;
+  if (change.isAdmin === false && !confirm(`Remove admin rights from ${user.name}? They won't be able to use this page.`)) return;
+  try {
+    const updated = await (await api(`/api/admin/users/${user.id}`, { method: "PATCH", body: JSON.stringify(change) })).json();
+    state.users = state.users.map((u) => (u.id === updated.id ? updated : u));
+    renderUsers();
+    toast(change.isActive === false ? `${updated.name} is disabled and signed out.`
+      : change.isActive ? `${updated.name} can sign in again.`
+      : change.isAdmin ? `${updated.name} is now an admin.` : `${updated.name} is no longer an admin.`);
+  } catch (e) {
+    if (e.message !== "Signed out") toast(e.message, true);
+  }
+}
+
+function openUserDialog(mode, user) {
+  state.userDialog = { mode, user };
+  const adding = mode === "add";
+  $("user-dialog-title").textContent = adding ? "Add user" : `New password for ${user.name}`;
+  $("user-dialog-intro").textContent = adding
+    ? "They sign in to the FinSnap app with this email and password. Admins can also sign in here."
+    : `${user.email} will be signed out everywhere and must use the new password.`;
+  $("user-fields").hidden = !adding;
+  $("user-admin-row").hidden = !adding;
+  $("user-save").textContent = adding ? "Create account" : "Save password";
+  $("user-name-input").value = "";
+  $("user-email").value = "";
+  $("user-password").value = "";
+  $("user-password").type = "password";
+  $("user-password-show").textContent = "Show";
+  $("user-admin").checked = false;
+  $("user-error").hidden = true;
+  $("user-dialog").showModal();
+  (adding ? $("user-name-input") : $("user-password")).focus();
+}
+
+async function saveUser(event) {
+  event.preventDefault();
+  const { mode, user } = state.userDialog;
+  const error = $("user-error");
+  error.hidden = true;
+  const password = $("user-password").value;
+
+  let path, body;
+  if (mode === "add") {
+    const name = $("user-name-input").value.trim();
+    const email = $("user-email").value.trim();
+    if (!name) return showError(error, "Enter the person's name.");
+    if (!email) return showError(error, "Enter their email address.");
+    if (password.length < 8) return showError(error, "The password must be at least 8 characters.");
+    path = "/api/admin/users";
+    body = { name, email, password, isAdmin: $("user-admin").checked };
+  } else {
+    if (password.length < 8) return showError(error, "The password must be at least 8 characters.");
+    path = `/api/admin/users/${user.id}/password`;
+    body = { password };
+  }
+
+  const save = $("user-save");
+  save.disabled = true;
+  try {
+    const response = await api(path, { method: "POST", body: JSON.stringify(body) });
+    $("user-dialog").close();
+    if (mode === "add") {
+      const created = await response.json();
+      toast(`Account created for ${created.name}.`);
+      await loadUsers();
+    } else {
+      toast(`Password changed for ${user.name}.`);
+    }
+  } catch (e) {
+    if (e.message !== "Signed out") showError(error, e.message);
+  } finally {
+    save.disabled = false;
+  }
+}
+
+function togglePasswordVisible() {
+  const input = $("user-password");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  $("user-password-show").textContent = show ? "Hide" : "Show";
+}
+
+// 12 characters without look-alikes (0/O, 1/l/I), easy to read out or type on a phone.
+function generatePassword() {
+  const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint32Array(12));
+  const input = $("user-password");
+  input.value = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+  input.type = "text";
+  $("user-password-show").textContent = "Hide";
+  input.select();
+}
+
 // ---------- Helpers ----------
 
 function text(tag, value, className) {
@@ -563,6 +747,17 @@ document.addEventListener("DOMContentLoaded", () => {
   $("unidentifiable-btn").addEventListener("click", () => review("unidentifiable"));
   $("reject-btn").addEventListener("click", () => review("rejected"));
   $("pending-btn").addEventListener("click", () => review("pending"));
+
+  document.querySelectorAll(".topnav button").forEach((b) => {
+    b.addEventListener("click", () => { if (b.dataset.section !== state.section) showSection(b.dataset.section); });
+  });
+  $("add-user").addEventListener("click", () => openUserDialog("add"));
+  $("user-form").addEventListener("submit", saveUser);
+  $("user-dialog-close").addEventListener("click", () => $("user-dialog").close());
+  $("user-cancel").addEventListener("click", () => $("user-dialog").close());
+  $("user-password-show").addEventListener("click", togglePasswordVisible);
+  $("user-password-generate").addEventListener("click", generatePassword);
+  $("user-dialog").addEventListener("close", () => { $("user-password").value = ""; });
 
   if (state.session) start(); else signedOut();
 });

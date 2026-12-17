@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>FinSnap Review</title>
+  <title>FinSnap Admin</title>
   <link rel="stylesheet" href="admin.css">
   <script src="admin.js" defer></script>
 </head>
@@ -13,7 +13,7 @@
   <!-- Sign in -->
   <main id="signin" class="signin" hidden>
     <form id="signin-form" class="signin-card" novalidate>
-      <div class="brand brand-dark"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Review</span></div>
+      <div class="brand brand-dark"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Admin</span></div>
       <h1>Sign in</h1>
       <p class="muted">For NFRDI admin accounts. Photos sent from the FinSnap app are reviewed here.</p>
       <label for="email">Email</label>
@@ -28,7 +28,13 @@
   <!-- Review -->
   <div id="app" hidden>
     <header class="topbar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Review</span></div>
+      <div class="topbar-left">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Admin</span></div>
+        <nav class="topnav" aria-label="Sections">
+          <button type="button" data-section="photos" aria-current="page">Photos</button>
+          <button type="button" data-section="users">Users</button>
+        </nav>
+      </div>
       <div class="topbar-user">
         <span id="user-name"></span>
         <button id="signout" type="button" class="btn btn-ghost-light">Sign out</button>
@@ -36,6 +42,7 @@
     </header>
 
     <div class="container">
+     <div id="photos-section">
       <div id="drive-banner" class="banner" role="status" hidden></div>
 
       <nav class="tabs" role="tablist" aria-label="Photo lists">
@@ -53,8 +60,62 @@
         <p class="muted">Nothing in this list right now.</p>
       </div>
       <div class="more"><button id="load-more" type="button" class="btn btn-secondary" hidden>Load more</button></div>
+     </div>
+
+     <!-- Users -->
+     <div id="users-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1>Users</h1>
+          <p class="muted">FinSnap has no sign-up: accounts are made here. Give each person their email and password.</p>
+        </div>
+        <button id="add-user" type="button" class="btn btn-primary">Add user</button>
+      </div>
+      <div class="table-wrap">
+        <table class="users">
+          <thead>
+            <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th class="num">Photos sent</th><th>Last sign-in</th><th><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+     </div>
     </div>
   </div>
+
+  <!-- Add user / set password -->
+  <dialog id="user-dialog" class="modal" aria-labelledby="user-dialog-title">
+    <form id="user-form" novalidate>
+      <div class="detail-head">
+        <h2 id="user-dialog-title">Add user</h2>
+        <button id="user-dialog-close" type="button" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <p id="user-dialog-intro" class="muted small"></p>
+
+      <div id="user-fields">
+        <label for="user-name-input">Name</label>
+        <input id="user-name-input" autocomplete="off" maxlength="100" placeholder="e.g. Juan Dela Cruz">
+        <label for="user-email">Email</label>
+        <input id="user-email" type="email" autocomplete="off" placeholder="name@example.com">
+      </div>
+
+      <label for="user-password">Password</label>
+      <div class="password-row">
+        <input id="user-password" type="password" autocomplete="new-password" minlength="8" maxlength="128">
+        <button id="user-password-show" type="button" class="btn btn-secondary">Show</button>
+        <button id="user-password-generate" type="button" class="btn btn-secondary">Generate</button>
+      </div>
+      <p class="muted small">At least 8 characters. You'll need to give it to the person, so copy it before saving.</p>
+
+      <label id="user-admin-row" class="check"><input id="user-admin" type="checkbox"> Admin: can use this admin page</label>
+
+      <p id="user-error" class="error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button id="user-cancel" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="user-save" type="submit" class="btn btn-primary">Create account</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- One photo -->
   <dialog id="detail" class="detail" aria-labelledby="detail-title">
