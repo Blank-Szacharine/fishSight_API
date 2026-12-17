@@ -1,0 +1,30 @@
+# Runs the fishSight API and admin page. Settings and secrets come from .env (copy .env.example)
+# or, in Portainer, from the stack's environment variables.
+#   docker compose up -d --build
+# App and admin page: http://<server>:7158/  and  http://<server>:7158/admin/
+services:
+  api:
+    build: .
+    image: fishsight-api:latest
+    container_name: fishsight-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-7158}:8080"
+    # Values come from .env (docker compose) or the stack's environment variables (Portainer).
+    environment:
+      ConnectionStrings__default: ${ConnectionStrings__default:?Set ConnectionStrings__default}
+      Jwt__SigningKey: ${Jwt__SigningKey:?Set Jwt__SigningKey}
+      GoogleDrive__ClientId: ${GoogleDrive__ClientId:-}
+      GoogleDrive__ClientSecret: ${GoogleDrive__ClientSecret:-}
+      GoogleDrive__RefreshToken: ${GoogleDrive__RefreshToken:-}
+    volumes:
+      - fishsight-data:/app/App_Data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  # Photos sent from the app, kept until (and after) they're uploaded to Google Drive.
+  fishsight-data:

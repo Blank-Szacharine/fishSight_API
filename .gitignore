@@ -363,3 +363,6 @@ MigrationBackup/
 FodyWeavers.xsd
 # Photos sent from the app (Submissions:StoragePath)
 App_Data/
+
+# Docker secrets
+.env
