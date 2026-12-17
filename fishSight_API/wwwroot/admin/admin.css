@@ -255,6 +255,16 @@ kbd {
 .users .empty-row td { text-align: center; color: var(--ink-muted); padding: 32px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* Training export */
+.export-filter { max-width: 360px; }
+.export-filter label { margin-top: 0; }
+.filter-row { display: flex; gap: 8px; align-items: center; }
+.filter-row input { flex: 1; }
+.export-total { font-weight: 600; margin: 18px 0 10px; }
+.export-table td.zero { color: var(--ink-muted); }
+.export-table tfoot td { font-weight: 700; border-top: 1px solid var(--line); border-bottom: 0; }
+.export-note { margin-top: 12px; }
+
 /* Small dialog */
 .modal {
   width: min(460px, calc(100vw - 32px)); padding: 22px 24px 24px; border: 0; border-radius: 20px;
@@ -298,4 +308,13 @@ label.check input { width: 18px; height: 18px; accent-color: var(--teal); }
   .users .last::before { content: "Last sign-in: "; color: var(--ink-muted); }
   .users .email { white-space: normal; overflow-wrap: anywhere; }
   .row-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 10px; }
+
+  /* The species table stays a table: it's short and numeric */
+  .export-table thead { display: table-header-group; }
+  .export-table { display: table; }
+  .export-table tbody { display: table-row-group; }
+  .export-table tfoot { display: table-footer-group; }
+  .export-table tr { display: table-row; padding: 0; }
+  .export-table td { display: table-cell; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .export-table td.num { text-align: right; }
 }

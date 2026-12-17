@@ -520,8 +520,67 @@ function showSection(section) {
   });
   $("photos-section").hidden = section !== "photos";
   $("users-section").hidden = section !== "users";
+  $("export-section").hidden = section !== "export";
   if (section === "users") loadUsers();
+  else if (section === "export") loadExportSummary();
   else { loadSummary(); loadView(state.view); }
+}
+
+// ---------- Training export ----------
+
+// The chosen date is local midnight; the server compares in UTC.
+function exportQuery() {
+  const value = $("export-since").value;
+  return value ? `?since=${encodeURIComponent(new Date(`${value}T00:00:00`).toISOString())}` : "";
+}
+
+async function loadExportSummary() {
+  $("export-clear").hidden = !$("export-since").value;
+  try {
+    const summary = await (await api(`/api/admin/export/summary${exportQuery()}`)).json();
+    $("export-total").textContent = summary.total === 0
+      ? "No checked photos yet" + ($("export-since").value ? " in this period." : ". Identify or confirm photos under Photos first.")
+      : `${summary.total} photo(s): ${summary.train} for training, ${summary.val} for validation.`;
+    $("export-download").disabled = summary.total === 0;
+
+    const rows = summary.species.map((s) => {
+      const row = document.createElement("tr");
+      const total = s.train + s.val;
+      row.append(text("td", s.name, "name"), text("td", String(s.train), "num"),
+        text("td", String(s.val), "num"), text("td", String(total), total ? "num" : "num zero"));
+      return row;
+    });
+    $("export-body").replaceChildren(...rows);
+  } catch (e) {
+    if (e.message !== "Signed out") toast(e.message, true);
+  }
+}
+
+async function downloadExport() {
+  const button = $("export-download");
+  button.disabled = true;
+  button.textContent = "Preparing…";
+  try {
+    const response = await api(`/api/admin/export${exportQuery()}`);
+    const blob = await response.blob();
+    const name = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") || "")?.[1] || "finsnap-training.zip";
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    const missing = Number(response.headers.get("X-Export-Missing") || 0);
+    toast(`Downloaded ${response.headers.get("X-Export-Photos")} photo(s)` +
+      (missing ? `; ${missing} missing on the server were skipped.` : "."), missing > 0);
+  } catch (e) {
+    if (e.message !== "Signed out") toast(e.message, true);
+  } finally {
+    button.textContent = "Download ZIP";
+    button.disabled = false;
+  }
 }
 
 // ---------- Users ----------
@@ -752,6 +811,9 @@ document.addEventListener("DOMContentLoaded", () => {
     b.addEventListener("click", () => { if (b.dataset.section !== state.section) showSection(b.dataset.section); });
   });
   $("add-user").addEventListener("click", () => openUserDialog("add"));
+  $("export-since").addEventListener("change", loadExportSummary);
+  $("export-clear").addEventListener("click", () => { $("export-since").value = ""; loadExportSummary(); });
+  $("export-download").addEventListener("click", downloadExport);
   $("user-form").addEventListener("submit", saveUser);
   $("user-dialog-close").addEventListener("click", () => $("user-dialog").close());
   $("user-cancel").addEventListener("click", () => $("user-dialog").close());

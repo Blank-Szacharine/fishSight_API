@@ -32,6 +32,7 @@
         <div class="brand"><span class="brand-mark" aria-hidden="true"></span>FinSnap <span class="brand-sub">Admin</span></div>
         <nav class="topnav" aria-label="Sections">
           <button type="button" data-section="photos" aria-current="page">Photos</button>
+          <button type="button" data-section="export">Training data</button>
           <button type="button" data-section="users">Users</button>
         </nav>
       </div>
@@ -60,6 +61,32 @@
         <p class="muted">Nothing in this list right now.</p>
       </div>
       <div class="more"><button id="load-more" type="button" class="btn btn-secondary" hidden>Load more</button></div>
+     </div>
+
+     <!-- Training export -->
+     <div id="export-section" hidden>
+      <div class="section-head">
+        <div>
+          <h1>Training data</h1>
+          <p class="muted">Photos whose species an admin checked, ready to add to the model's training set (YOLOv8 train/val folders).</p>
+        </div>
+        <button id="export-download" type="button" class="btn btn-primary">Download ZIP</button>
+      </div>
+      <div class="export-filter">
+        <label for="export-since">Only photos reviewed since <span class="muted">(optional)</span></label>
+        <div class="filter-row">
+          <input id="export-since" type="date">
+          <button id="export-clear" type="button" class="btn btn-secondary btn-small" hidden>All photos</button>
+        </div>
+      </div>
+      <p id="export-total" class="export-total"></p>
+      <div class="table-wrap">
+        <table class="users export-table">
+          <thead><tr><th>Species</th><th class="num">Train</th><th class="num">Val</th><th class="num">Total</th></tr></thead>
+          <tbody id="export-body"></tbody>
+        </table>
+      </div>
+      <p class="muted small export-note">Samples nobody has checked, unidentified and rejected photos are not included. The ZIP has a README on how to retrain.</p>
      </div>
 
      <!-- Users -->

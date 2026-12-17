@@ -63,6 +63,22 @@ The page is plain files in `wwwroot/admin/`, served by the API, with no outside 
 Like app sign-in, it uses plain HTTP on the office network, so admin passwords cross the network
 unencrypted: keep the API off the internet, or put it behind HTTPS.
 
+## Training export
+
+On the admin page, **Training data** lists how many checked photos each species has and
+downloads them as a ZIP for retraining the app's model (Ultralytics YOLOv8n-cls, 224×224).
+
+- Only photos whose species an admin checked: identified photos and confirmed samples.
+  Unchecked samples, unidentified and rejected photos are left out.
+- Layout: `train/<Species>/` (about 80%) and `val/<Species>/` (about 20%; a photo always lands
+  in the same split), plus `photos.csv` and a `README.txt` on how to retrain. Every species gets
+  a folder, so class numbers keep the current model's alphabetical order.
+- **Only photos reviewed since** a date gives just the newer ones; leave it empty for all.
+- No sender details, user notes or locations are included.
+
+To retrain, merge `train/` and `val/` into the original dataset, train as before, export to ONNX
+and replace the app's `Resources/Raw/model.onnx`. The README in the ZIP has the commands.
+
 ## Database
 
 - `Database/002_photo_submissions.sql` adds `finsap.photo_submissions` and an `is_admin` column
@@ -165,6 +181,8 @@ Admin accounts only (`401` when not signed in, `403` for other accounts). Used b
 | `POST /api/admin/submissions/{id}/review` | `{ status, fishId, note }`. `status`: `identified` (needs `fishId`), `confirmed` (a sample's own species), `unidentifiable`, `rejected`, or `pending` to undo. |
 | `GET /api/admin/species` | Species to choose from. |
 
+| `GET /api/admin/export/summary?since=` | Checked photos per species (train / val). `since` is an optional UTC time. |
+| `GET /api/admin/export?since=` | The training ZIP. Headers `X-Export-Photos` and `X-Export-Missing` (photos missing on the server, skipped). |
 | `GET /api/admin/users` | All accounts, with role, status, photos sent and last sign-in. |
 | `POST /api/admin/users` | `{ email, name, password, isAdmin }`. `409` if the email already has an account. |
 | `PATCH /api/admin/users/{id}` | Any of `{ name, isAdmin, isActive }`. Not for your own role or status (`400`). |
