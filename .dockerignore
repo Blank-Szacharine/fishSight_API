@@ -1,0 +1,16 @@
+# Keep the build context small and secrets out of the image.
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/*.user
+**/.DS_Store
+**/App_Data/
+**/appsettings.Development.json
+**/*.http
+.git/
+.env
+.env.*
+docker-compose*.yml
+Dockerfile
+*.md
