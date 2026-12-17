@@ -29,6 +29,10 @@ const state = {
   section: "photos",
   users: [],
   userDialog: null,           // { mode: "add" } or { mode: "password", user }
+  fish: [],                   // species list
+  fishOptions: null,          // { families, waters, regions }
+  fishImages: new Map(),      // species id -> object URL
+  fishEdit: null,             // { id (null when adding), originalName, localNames, imageBase64, previewUrl }
 };
 
 // ---------- Session and API ----------
@@ -152,6 +156,11 @@ function signedOut(message) {
   saveSession(null);
   if ($("detail").open) $("detail").close();
   if ($("user-dialog").open) $("user-dialog").close();
+  if ($("fish-dialog").open) $("fish-dialog").close();
+  if ($("families-dialog").open) $("families-dialog").close();
+  for (const url of state.fishImages.values()) URL.revokeObjectURL(url);
+  state.fishImages.clear();
+  state.fishOptions = null;
   state.users = [];
   for (const url of state.photoUrls.values()) URL.revokeObjectURL(url);
   state.photoUrls.clear();
@@ -521,9 +530,372 @@ function showSection(section) {
   $("photos-section").hidden = section !== "photos";
   $("users-section").hidden = section !== "users";
   $("export-section").hidden = section !== "export";
+  $("fish-section").hidden = section !== "fish";
   if (section === "users") loadUsers();
+  else if (section === "fish") loadFish();
   else if (section === "export") loadExportSummary();
   else { loadSummary(); loadView(state.view); }
+}
+
+// ---------- Fish ----------
+
+async function loadFishOptions() {
+  state.fishOptions = await (await api("/api/admin/fish/options")).json();
+}
+
+async function loadFish() {
+  try {
+    const [list] = await Promise.all([api("/api/admin/fish").then((r) => r.json()), loadFishOptions()]);
+    state.fish = list;
+    renderFish();
+  } catch (e) {
+    if (e.message !== "Signed out") toast(e.message, true);
+  }
+}
+
+function renderFish() {
+  const query = $("fish-search").value.trim().toLowerCase();
+  const shown = state.fish.filter((f) => !query
+    || [f.name, f.scientificName, f.family || "", ...f.localNames].some((v) => v.toLowerCase().includes(query)));
+  $("fish-grid").replaceChildren(...shown.map(fishCard));
+  $("fish-empty").hidden = shown.length > 0 || state.fish.length === 0;
+}
+
+function fishCard(fish) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "card";
+  el.addEventListener("click", () => openFish(fish.id));
+
+  const thumb = document.createElement("div");
+  thumb.className = "thumb";
+  const img = document.createElement("img");
+  img.alt = "";
+  thumb.append(img);
+  if (fish.hasImage) fishImage(fish.id).then((url) => { if (url) { img.src = url; img.classList.add("loaded"); } });
+
+  const body = document.createElement("div");
+  body.className = "card-body";
+  body.append(text("div", fish.name, "card-title"), text("div", fish.scientificName, "card-sub"));
+  if (fish.family) body.append(chip(fish.family, "chip-plain"));
+  if (fish.localNames.length) body.append(text("div", `Local: ${fish.localNames.join(", ")}`, "card-note"));
+  el.append(thumb, body);
+  return el;
+}
+
+async function fishImage(id) {
+  if (state.fishImages.has(id)) return state.fishImages.get(id);
+  try {
+    const url = URL.createObjectURL(await (await api(`/api/admin/fish/${id}/image`)).blob());
+    state.fishImages.set(id, url);
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+function forgetFishImage(id) {
+  const url = state.fishImages.get(id);
+  if (url) URL.revokeObjectURL(url);
+  state.fishImages.delete(id);
+}
+
+function fillChecks(containerId, choices, selected, name) {
+  $(containerId).replaceChildren(...choices.map((c) => {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.name = name;
+    box.value = c.id;
+    box.checked = selected.includes(c.id);
+    label.append(box, document.createTextNode(c.name));
+    return label;
+  }));
+}
+
+const checkedIds = (containerId) => [...$(containerId).querySelectorAll("input:checked")].map((b) => Number(b.value));
+
+async function openFish(id) {
+  try {
+    if (!state.fishOptions) await loadFishOptions();
+    const fish = id ? await (await api(`/api/admin/fish/${id}`)).json() : null;
+    const edit = {
+      id: fish?.id ?? null,
+      originalName: fish?.name ?? "",
+      localNames: fish ? [...fish.localNames] : [],
+      imageBase64: null,
+      previewUrl: null,
+      photos: fish?.photos ?? 0,
+    };
+    state.fishEdit = edit;
+
+    $("fish-dialog-eyebrow").textContent = fish ? `Species #${fish.id}` : "New species";
+    $("fish-dialog-title").textContent = fish ? fish.name : "Add species";
+    $("fish-name").value = fish?.name ?? "";
+    $("fish-scientific").value = fish?.scientificName ?? "";
+    $("fish-description").value = fish?.description ?? "";
+    $("fish-distribution").value = fish?.distribution ?? "";
+    $("fish-biology").value = fish?.biology ?? "";
+    $("fish-lifecycle").value = fish?.lifeCycle ?? "";
+    $("fish-maturity").value = fish?.maturity ?? "";
+    $("fish-maxlength").value = fish?.maxLength ?? "";
+    $("fish-other").value = fish?.otherLength ?? "";
+    $("fish-local-input").value = "";
+    $("fish-img-input").value = "";
+    $("fish-rename-warning").hidden = true;
+    $("fish-error").hidden = true;
+    $("fish-delete").hidden = !fish;
+
+    const family = $("fish-family");
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "No family";
+    family.replaceChildren(none, ...state.fishOptions.families.map((f) => {
+      const option = document.createElement("option");
+      option.value = f.id;
+      option.textContent = f.name;
+      return option;
+    }));
+    family.value = fish?.familyId ?? "";
+
+    fillChecks("fish-waters", state.fishOptions.waters, fish?.waterIds ?? [], "water");
+    fillChecks("fish-regions", state.fishOptions.regions, fish?.regionIds ?? [], "region");
+    renderLocalNames();
+
+    const img = $("fish-img");
+    img.hidden = true;
+    img.removeAttribute("src");
+    $("fish-img-empty").hidden = false;
+    if (fish) {
+      const url = await fishImage(fish.id);
+      if (url && state.fishEdit === edit) { img.src = url; img.hidden = false; $("fish-img-empty").hidden = true; }
+    }
+
+    if (!$("fish-dialog").open) $("fish-dialog").showModal();
+    $("fish-dialog").scrollTop = 0;
+    $("fish-name").focus();
+  } catch (e) {
+    if (e.message !== "Signed out") toast(e.message, true);
+  }
+}
+
+function renderLocalNames() {
+  $("fish-local-names").replaceChildren(...state.fishEdit.localNames.map((name, i) => {
+    const tag = text("span", name, "tag");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "✕";
+    remove.setAttribute("aria-label", `Remove ${name}`);
+    remove.addEventListener("click", () => { state.fishEdit.localNames.splice(i, 1); renderLocalNames(); });
+    tag.append(remove);
+    return tag;
+  }));
+}
+
+function addLocalName() {
+  const input = $("fish-local-input");
+  const name = input.value.trim();
+  if (name && !state.fishEdit.localNames.some((n) => n.toLowerCase() === name.toLowerCase())) {
+    state.fishEdit.localNames.push(name);
+    renderLocalNames();
+  }
+  input.value = "";
+  input.focus();
+}
+
+// Shrinks large photos to 1280 px (JPEG) so the database and the app stay light.
+async function choosePhoto() {
+  const file = $("fish-img-input").files[0];
+  const error = $("fish-error");
+  error.hidden = true;
+  if (!file) return;
+  if (!["image/jpeg", "image/png"].includes(file.type)) return showError(error, "Choose a JPEG or PNG photo.");
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    let blob = file;
+    if (scale < 1 || file.size > 1024 * 1024) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      const ctx = canvas.getContext("2d");
+      if (file.type === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      blob = await new Promise((resolve) => canvas.toBlob(resolve, file.type === "image/png" ? "image/png" : "image/jpeg", 0.85));
+      if (blob.size > 2 * 1024 * 1024) blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+    }
+    bitmap.close();
+    if (blob.size > 2 * 1024 * 1024) return showError(error, "That photo is too large even after shrinking. Try another one.");
+
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    state.fishEdit.imageBase64 = btoa(binary);
+
+    if (state.fishEdit.previewUrl) URL.revokeObjectURL(state.fishEdit.previewUrl);
+    state.fishEdit.previewUrl = URL.createObjectURL(blob);
+    $("fish-img").src = state.fishEdit.previewUrl;
+    $("fish-img").hidden = false;
+    $("fish-img-empty").hidden = true;
+  } catch {
+    showError(error, "That photo couldn't be opened.");
+  }
+}
+
+async function saveFish(event) {
+  event.preventDefault();
+  const edit = state.fishEdit;
+  const error = $("fish-error");
+  error.hidden = true;
+  if ($("fish-local-input").value.trim()) addLocalName();
+
+  const body = {
+    name: $("fish-name").value.trim(),
+    scientificName: $("fish-scientific").value.trim(),
+    familyId: $("fish-family").value ? Number($("fish-family").value) : null,
+    description: $("fish-description").value,
+    distribution: $("fish-distribution").value,
+    biology: $("fish-biology").value,
+    lifeCycle: $("fish-lifecycle").value,
+    maturity: $("fish-maturity").value,
+    maxLength: $("fish-maxlength").value,
+    otherLength: $("fish-other").value,
+    localNames: edit.localNames,
+    waterIds: checkedIds("fish-waters"),
+    regionIds: checkedIds("fish-regions"),
+    imageBase64: edit.imageBase64,
+  };
+  if (!body.name) return showError(error, "Enter the common name.");
+  if (!body.scientificName) return showError(error, "Enter the scientific name.");
+  if (!edit.id && !body.imageBase64) return showError(error, "Choose a photo of the species.");
+  if (edit.id && body.name !== edit.originalName &&
+      !confirm(`Rename ${edit.originalName} to ${body.name}? The app's photo identification uses the common name: ` +
+        "until the model is retrained with the new name, a photo identified as the old name won't show these details.")) return;
+
+  const save = $("fish-save");
+  save.disabled = true;
+  try {
+    const saved = await (await api(edit.id ? `/api/admin/fish/${edit.id}` : "/api/admin/fish",
+      { method: edit.id ? "PUT" : "POST", body: JSON.stringify(body) })).json();
+    if (body.imageBase64) forgetFishImage(saved.id);
+    $("fish-dialog").close();
+    toast(edit.id ? `${saved.name} saved.` : `${saved.name} added.`);
+    await loadFish();
+    loadSpecies(); // the photo review's species list
+  } catch (e) {
+    if (e.message !== "Signed out") showError(error, e.message);
+  } finally {
+    save.disabled = false;
+  }
+}
+
+async function deleteFish() {
+  const edit = state.fishEdit;
+  const name = edit.originalName;
+  if (edit.photos > 0) {
+    return showError($("fish-error"), `${edit.photos} submitted photo(s) are labelled ${name}, so it can't be deleted.`);
+  }
+  if (!confirm(`Delete ${name} and all its details? It disappears from the app. This can't be undone.`)) return;
+  try {
+    await api(`/api/admin/fish/${edit.id}`, { method: "DELETE" });
+    forgetFishImage(edit.id);
+    $("fish-dialog").close();
+    toast(`${name} deleted.`);
+    await loadFish();
+    loadSpecies();
+  } catch (e) {
+    if (e.message !== "Signed out") showError($("fish-error"), e.message);
+  }
+}
+
+// ---------- Families ----------
+
+async function openFamilies() {
+  try {
+    await loadFishOptions();
+    renderFamilies();
+    $("family-new-name").value = "";
+    $("family-new-description").value = "";
+    $("family-new-error").hidden = true;
+    $("families-dialog").showModal();
+  } catch (e) {
+    if (e.message !== "Signed out") toast(e.message, true);
+  }
+}
+
+function renderFamilies() {
+  $("families-list").replaceChildren(...state.fishOptions.families.map((family) => {
+    const card = document.createElement("form");
+    card.className = "family-card";
+    card.noValidate = true;
+    const nameLabel = text("label", "Name");
+    const name = document.createElement("input");
+    name.maxLength = 100;
+    name.value = family.name;
+    const descLabel = text("label", "Description");
+    const desc = document.createElement("textarea");
+    desc.rows = 2;
+    desc.value = family.description;
+    const error = text("p", "", "error");
+    error.hidden = true;
+
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+    actions.append(text("span", family.species === 1 ? "1 species" : `${family.species} species`, "muted small family-count"));
+    if (family.species === 0) {
+      actions.append(actionButton("Delete", "btn-danger-outline", async () => {
+        if (!confirm(`Delete the family ${family.name}?`)) return;
+        try {
+          await api(`/api/admin/fish/families/${family.id}`, { method: "DELETE" });
+          toast(`${family.name} deleted.`);
+          await loadFishOptions();
+          renderFamilies();
+        } catch (e) { if (e.message !== "Signed out") showError(error, e.message); }
+      }));
+    }
+    const save = text("button", "Save", "btn btn-primary btn-small");
+    save.type = "submit";
+    actions.append(save);
+
+    card.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      error.hidden = true;
+      save.disabled = true;
+      try {
+        await api(`/api/admin/fish/families/${family.id}`, { method: "PUT", body: JSON.stringify({ name: name.value, description: desc.value }) });
+        toast(`${name.value.trim()} saved.`);
+        await loadFishOptions();
+        renderFamilies();
+        if (state.section === "fish") loadFish();
+      } catch (e) {
+        if (e.message !== "Signed out") showError(error, e.message);
+      } finally {
+        save.disabled = false;
+      }
+    });
+
+    card.append(nameLabel, name, descLabel, desc, error, actions);
+    return card;
+  }));
+}
+
+async function addFamily(event) {
+  event.preventDefault();
+  const error = $("family-new-error");
+  error.hidden = true;
+  const name = $("family-new-name").value.trim();
+  if (!name) return showError(error, "Enter the family name.");
+  try {
+    await api("/api/admin/fish/families", { method: "POST", body: JSON.stringify({ name, description: $("family-new-description").value }) });
+    toast(`${name} added.`);
+    $("family-new-name").value = "";
+    $("family-new-description").value = "";
+    await loadFishOptions();
+    renderFamilies();
+  } catch (e) {
+    if (e.message !== "Signed out") showError(error, e.message);
+  }
 }
 
 // ---------- Training export ----------
@@ -812,6 +1184,29 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("add-user").addEventListener("click", () => openUserDialog("add"));
   $("export-since").addEventListener("change", loadExportSummary);
+
+  $("fish-search").addEventListener("input", renderFish);
+  $("fish-add").addEventListener("click", () => openFish(null));
+  $("fish-form").addEventListener("submit", saveFish);
+  $("fish-dialog-close").addEventListener("click", () => $("fish-dialog").close());
+  $("fish-cancel").addEventListener("click", () => $("fish-dialog").close());
+  $("fish-delete").addEventListener("click", deleteFish);
+  $("fish-img-input").addEventListener("change", choosePhoto);
+  $("fish-local-add").addEventListener("click", addLocalName);
+  $("fish-local-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addLocalName(); } });
+  $("fish-name").addEventListener("input", () => {
+    const edit = state.fishEdit;
+    $("fish-rename-warning").hidden = !edit?.id || $("fish-name").value.trim() === edit.originalName;
+  });
+  $("fish-regions-all").addEventListener("click", () => $("fish-regions").querySelectorAll("input").forEach((b) => { b.checked = true; }));
+  $("fish-regions-none").addEventListener("click", () => $("fish-regions").querySelectorAll("input").forEach((b) => { b.checked = false; }));
+  $("fish-dialog").addEventListener("close", () => {
+    if (state.fishEdit?.previewUrl) URL.revokeObjectURL(state.fishEdit.previewUrl);
+    state.fishEdit = null;
+  });
+  $("families-open").addEventListener("click", openFamilies);
+  $("families-close").addEventListener("click", () => $("families-dialog").close());
+  $("family-add-form").addEventListener("submit", addFamily);
   $("export-clear").addEventListener("click", () => { $("export-since").value = ""; loadExportSummary(); });
   $("export-download").addEventListener("click", downloadExport);
   $("user-form").addEventListener("submit", saveUser);
