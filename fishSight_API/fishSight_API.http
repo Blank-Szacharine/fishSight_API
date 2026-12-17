@@ -35,3 +35,27 @@ Content-Type: application/json
 {
   "refreshToken": "{{refresh.response.body.$.refreshToken}}"
 }
+
+### Send a photo (signed in). Needs a JPEG or PNG at the path below. See SUBMISSIONS.md.
+POST {{host}}/api/submissions
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=FinSnapBoundary
+
+--FinSnapBoundary
+Content-Disposition: form-data; name="clientId"
+
+3f2b8c1e-0d4a-4c7e-9a51-6c2f0b7d9e11
+--FinSnapBoundary
+Content-Disposition: form-data; name="kind"
+
+identify
+--FinSnapBoundary
+Content-Disposition: form-data; name="note"
+
+Caught in Laguna de Bay
+--FinSnapBoundary
+Content-Disposition: form-data; name="photo"; filename="fish.jpg"
+Content-Type: image/jpeg
+
+< ./fish.jpg
+--FinSnapBoundary--

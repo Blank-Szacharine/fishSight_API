@@ -9,7 +9,9 @@ namespace fishSight_API.Auth;
 /// Account management from the server's command line. FinSnap has no sign-up, so this is how
 /// accounts are created. Run from the fishSight_API project folder:
 ///
-///   dotnet run -- user add juan@nfrdi.gov.ph --name "Juan Dela Cruz"
+///   dotnet run -- user add juan@nfrdi.gov.ph --name "Juan Dela Cruz" [--admin]
+///   dotnet run -- user promote juan@nfrdi.gov.ph      (can use the admin page)
+///   dotnet run -- user demote juan@nfrdi.gov.ph
 ///   dotnet run -- user reset-password juan@nfrdi.gov.ph
 ///   dotnet run -- user disable juan@nfrdi.gov.ph
 ///   dotnet run -- user enable juan@nfrdi.gov.ph
@@ -20,12 +22,16 @@ namespace fishSight_API.Auth;
 public static class UserAdminCommand
 {
     public const string Verb = "user";
-    const int MinPasswordLength = 8;
+    public const int MinPasswordLength = 8;
 
     const string Usage = """
         Usage: dotnet run -- user <command>
 
-          add <email> --name "<display name>"   Create an account (asks for the password)
+          add <email> --name "<display name>" [--admin]
+                                                Create an account (asks for the password);
+                                                --admin lets it use the admin page
+          promote <email>                       Make an existing account an admin
+          demote <email>                        Remove admin rights
           reset-password <email>                Set a new password and log the user out everywhere
           disable <email>                       Block logins and end all sessions
           enable <email>                        Allow logins again
@@ -38,7 +44,10 @@ public static class UserAdminCommand
         {
             return args switch
             {
-                ["add", var email, "--name", var name] => await AddAsync(db, email, name),
+                ["add", var email, "--name", var name] => await AddAsync(db, email, name, admin: false),
+                ["add", var email, "--name", var name, "--admin"] => await AddAsync(db, email, name, admin: true),
+                ["promote", var email] => await SetAdminAsync(db, email, admin: true),
+                ["demote", var email] => await SetAdminAsync(db, email, admin: false),
                 ["reset-password", var email] => await ResetPasswordAsync(db, email),
                 ["disable", var email] => await SetActiveAsync(db, email, active: false),
                 ["enable", var email] => await SetActiveAsync(db, email, active: true),
@@ -49,11 +58,11 @@ public static class UserAdminCommand
         catch (Exception ex)
         {
             return Fail($"Database error: {ex.GetBaseException().Message}\n" +
-                        "Check the connection string and that Database/001_login.sql has been run.");
+                        "Check the connection string and that the scripts in Database/ have been run.");
         }
     }
 
-    static async Task<int> AddAsync(FinsapContext db, string email, string name)
+    static async Task<int> AddAsync(FinsapContext db, string email, string name, bool admin)
     {
         email = AuthService.NormalizeEmail(email);
         name = name.Trim();
@@ -71,11 +80,12 @@ public static class UserAdminCommand
             DisplayName = name,
             PasswordHash = AuthService.HashPassword(password),
             IsActive = true,
+            IsAdmin = admin,
             CreatedAt = DateTime.UtcNow,
         });
         await db.SaveChangesAsync();
 
-        Console.WriteLine($"Created account for {name} <{email}>.");
+        Console.WriteLine($"Created {(admin ? "admin " : "")}account for {name} <{email}>.");
         return 0;
     }
 
@@ -115,6 +125,17 @@ public static class UserAdminCommand
         return 0;
     }
 
+    static async Task<int> SetAdminAsync(FinsapContext db, string email, bool admin)
+    {
+        var user = await FindAsync(db, email);
+        if (user == null) return Fail($"No account for {AuthService.NormalizeEmail(email)}.");
+
+        user.IsAdmin = admin;
+        await db.SaveChangesAsync();
+        Console.WriteLine(admin ? $"{user.Email} is now an admin." : $"{user.Email} is no longer an admin.");
+        return 0;
+    }
+
     static async Task<int> ListAsync(FinsapContext db)
     {
         var users = await db.Users.AsNoTracking().OrderBy(u => u.Email).ToListAsync();
@@ -124,10 +145,10 @@ public static class UserAdminCommand
             return 0;
         }
 
-        Console.WriteLine($"{"Email",-40} {"Name",-30} {"Status",-9} Last login (UTC)");
+        Console.WriteLine($"{"Email",-40} {"Name",-30} {"Status",-9} {"Role",-6} Last login (UTC)");
         foreach (var u in users)
         {
-            Console.WriteLine($"{u.Email,-40} {u.DisplayName,-30} {(u.IsActive ? "active" : "disabled"),-9} " +
+            Console.WriteLine($"{u.Email,-40} {u.DisplayName,-30} {(u.IsActive ? "active" : "disabled"),-9} {(u.IsAdmin ? "admin" : "user"),-6} " +
                               $"{u.LastLoginAt?.ToString("yyyy-MM-dd HH:mm") ?? "never"}");
         }
         return 0;
@@ -139,7 +160,7 @@ public static class UserAdminCommand
         return db.Users.SingleOrDefaultAsync(u => u.Email == normalized);
     }
 
-    static bool IsValidEmail(string email) =>
+    public static bool IsValidEmail(string email) =>
         MailAddress.TryCreate(email, out var parsed) && parsed.Address == email && email.Contains('.');
 
     /// <summary>Asks twice at a hidden prompt; piped input is read as one line (no confirmation).</summary>

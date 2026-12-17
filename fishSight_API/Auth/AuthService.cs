@@ -163,5 +163,5 @@ public class AuthService : IAuthService
     static string HashToken(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant();
 
-    static UserProfile ToProfile(User user) => new(user.Id, user.Email, user.DisplayName);
+    static UserProfile ToProfile(User user) => new(user.Id, user.Email, user.DisplayName, user.IsAdmin);
 }

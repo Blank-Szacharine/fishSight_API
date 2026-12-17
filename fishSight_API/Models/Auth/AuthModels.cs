@@ -9,7 +9,8 @@ public record LoginRequest(
 public record RefreshRequest(
     [Required, MaxLength(200)] string RefreshToken);
 
-public record UserProfile(int Id, string Email, string DisplayName);
+/// <param name="IsAdmin">Can use the admin review page (wwwroot/admin).</param>
+public record UserProfile(int Id, string Email, string DisplayName, bool IsAdmin);
 
 /// <summary>Returned by login and refresh. Times are UTC.</summary>
 public record AuthResponse(
